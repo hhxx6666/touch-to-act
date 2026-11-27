@@ -1,0 +1,113 @@
+import io
+import json
+import unittest
+from unittest.mock import patch
+
+from touch_to_act import (
+    Decision, benchmark, openai_planner, replay, rules_planner, run_trial,
+)
+
+
+def json_response(decision):
+    return io.StringIO(json.dumps({
+        "status": "completed",
+        "output": [{"type": "message", "content": [
+            {"type": "output_text", "text": json.dumps(decision)},
+        ]}],
+    }))
+
+
+class ExperimentTests(unittest.TestCase):
+    def test_matched_cups_require_different_next_actions(self):
+        results = [run_trial(name, rules_planner, seed=7, protocol="active")
+                   for name in ("half-full", "solid-load", "loose-object")]
+        liquid, fixed, loose = results
+        self.assertTrue(all(result["correct"] and result["success"] for result in results))
+        self.assertEqual(liquid["observations"][0], fixed["observations"][0])
+        self.assertEqual(fixed["observations"][0], loose["observations"][0])
+        self.assertEqual(fixed["observations"][1], loose["observations"][1])
+        self.assertEqual([row["trace"][1]["action"] for row in results],
+                         ["carry_slow", "probe_firm", "probe_firm"])
+        self.assertEqual([row["evidence"] for row in results], [(2,), (3,), (3,)])
+
+    def test_replay_swaps_only_probe_feedback(self):
+        inputs = []
+
+        def recording(history, allowed):
+            inputs.append((history, allowed))
+            return rules_planner(history, allowed)
+
+        result = replay(recording, seed=3)
+        self.assertTrue(result["next_action_changed"])
+        self.assertEqual(inputs[0][1], inputs[1][1])
+        self.assertEqual(inputs[0][0][0], inputs[1][0][0])
+        self.assertNotEqual(inputs[0][0][1], inputs[1][0][1])
+
+    def test_benchmark_controls_probe_budget(self):
+        summary = benchmark(rules_planner, seed=0, trials=12)["summary"]
+        self.assertEqual(summary["no_probe"]["abstained"], 36)
+        self.assertEqual(summary["one_probe"]["correct"], 12)
+        self.assertEqual(summary["fixed"]["correct"], summary["active"]["correct"])
+        self.assertEqual(summary["active"]["correct"], 36)
+        self.assertLess(summary["active"]["mean_probes"], summary["fixed"]["mean_probes"])
+
+    def test_openai_request_is_blind_and_two_feedback_rounds_execute(self):
+        calls = []
+        choices = iter([
+            {"action": "probe", "answer": "uncertain", "evidence": [1], "reason": "Measure motion."},
+            {"action": "probe_firm", "answer": "uncertain", "evidence": [2], "reason": "Measure impact."},
+            {"action": "carry_slow", "answer": "loose_solid", "evidence": [3], "reason": "Sharp force jump."},
+        ])
+
+        def respond(request, *, timeout):
+            self.assertEqual(request.full_url, "https://api.openai.com/v1/responses")
+            payload = json.loads(request.data)
+            self.assertFalse(payload["store"])
+            arguments = json.loads(payload["input"])
+            self.assertEqual(set(arguments), {"question", "observations", "allowed_actions"})
+            self.assertEqual(
+                payload["text"]["format"]["schema"]["properties"]["action"]["enum"],
+                arguments["allowed_actions"],
+            )
+            calls.append(arguments)
+            return json_response(next(choices))
+
+        with patch("touch_to_act.urlopen", side_effect=respond):
+            result = run_trial("loose-object", openai_planner("test-key", "test-model"), seed=0, protocol="active")
+        self.assertTrue(result["success"] and result["correct"])
+        self.assertEqual([len(call["observations"]) for call in calls], [1, 2, 3])
+        self.assertIsNone(calls[0]["observations"][0]["lateral_force_jump_n"])
+        self.assertEqual(calls[2]["observations"][-1]["after"], "probe_firm")
+
+    def test_invalid_model_responses_set_the_cup_down(self):
+        invalid = [
+            {"action": "carry", "answer": [], "evidence": [1], "reason": "Malformed."},
+            {"action": "carry", "answer": "liquid_like", "evidence": [2], "reason": "Made-up evidence."},
+            {"action": "carry", "answer": "liquid_like", "evidence": [1], "reason": "Lift only."},
+        ]
+        for reply in invalid:
+            with self.subTest(reply=reply), patch("touch_to_act.urlopen", return_value=json_response(reply)):
+                result = run_trial("half-full", openai_planner("test-key", "test-model"), seed=0, protocol="active")
+                self.assertEqual(result["status"], "planner_error")
+                self.assertEqual(result["trace"][-1]["action"], "set_down")
+                self.assertEqual(result["answer"], "uncertain")
+
+    def test_network_failure_sets_the_cup_down(self):
+        with patch("touch_to_act.urlopen", side_effect=TimeoutError):
+            result = run_trial("half-full", openai_planner("test-key", "test-model"), seed=0, protocol="active")
+        self.assertEqual(result["status"], "planner_error")
+        self.assertEqual(result["trace"][-1]["origin"], "fallback")
+
+    def test_offline_planner_can_abstain_without_executing_transport(self):
+        def abstain(_history, _allowed):
+            return Decision("set_down", "uncertain", (), "Insufficient evidence.")
+
+        result = run_trial("half-full", abstain, seed=0, protocol="active")
+        self.assertEqual(result["status"], "set_down")
+        self.assertFalse(result["correct"] or result["success"])
+        self.assertIsNone(result["carry_peak_slosh_deg"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+

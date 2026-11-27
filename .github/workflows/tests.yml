@@ -1,0 +1,34 @@
+name: Tests
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ['3.10', '3.11', '3.12']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run the unit tests
+        run: python -m unittest -v
+      - name: Run the three protocols
+        shell: bash
+        run: |
+          python touch_to_act.py --scenario loose-object > trial.json
+          python touch_to_act.py --replay > replay.json
+          python touch_to_act.py --benchmark
+      - name: Check the trial output is a complete decision
+        shell: bash
+        run: |
+          python -c "import json,sys; d=json.load(open('trial.json',encoding='utf-8')); assert d['answer'] and d['status']; assert isinstance(d['evidence'],list); print('trial ok:', d['answer'], d['evidence'], d['status'])"
+          python -c "import json; d=json.load(open('replay.json',encoding='utf-8')); print('replay ok:', type(d).__name__)"
