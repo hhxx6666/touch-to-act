@@ -56,11 +56,18 @@ class CupDropped(Exception):
     pass
 
 
+def simulation_rng(seed: int, stream: str) -> Random:
+    """Keep signed case seeds and calibration/evaluation namespaces distinct."""
+    if stream not in {"evaluation", "calibration"}:
+        raise ValueError(f"Unknown simulator stream: {stream}")
+    return Random(f"touch-to-act:v2:{stream}:{seed}")
+
+
 class TabletopSim:
-    def __init__(self, cup: Cup, seed: int, condition: str = "reference"):
+    def __init__(self, cup: Cup, seed: int, condition: str = "reference", *, stream: str = "evaluation"):
         if condition not in CONDITIONS:
             raise ValueError(f"Unknown simulator condition: {condition}")
-        rng = Random(seed)
+        rng = simulation_rng(seed, stream)
         self.cup = replace(cup, mass_kg=cup.mass_kg + rng.uniform(-0.025, 0.025))
         self.noise_phase = rng.uniform(0, math.tau)
         self.noise_n = rng.uniform(0.003, 0.014)

@@ -3,6 +3,8 @@ import json
 import unittest
 from unittest.mock import patch
 
+from cup_sim import simulation_rng
+
 from touch_to_act import (
     Decision, bayes_planner, benchmark, openai_planner, replay, rules_planner, run_trial,
 )
@@ -62,6 +64,18 @@ class ExperimentTests(unittest.TestCase):
         self.assertNotEqual(stress["trials"][0]["simulation"], reference["trials"][0]["simulation"])
         self.assertLess(stress["summary"]["active"]["accuracy"], reference["summary"]["active"]["accuracy"])
         self.assertGreater(stress["summary"]["active"]["abstained"], 0)
+
+    def test_signed_seeds_split_calibration_and_share_evaluation_inputs(self):
+        states = {simulation_rng(seed, stream).getstate()
+                  for seed in (-1, 0, 1) for stream in ("calibration", "evaluation")}
+        self.assertEqual(len(states), 6)
+        planner = bayes_planner(-32)
+        for condition in ("reference", "stress"):
+            rules = benchmark(rules_planner, seed=-1, trials=3, condition=condition)
+            bayes = benchmark(planner, seed=-1, trials=3, condition=condition)
+            for a, b in zip(rules["trials"], bayes["trials"]):
+                self.assertEqual(a["simulation"], b["simulation"])
+                self.assertEqual(a["observations"][:1], b["observations"][:1])
 
     def test_openai_request_is_blind_and_two_feedback_rounds_execute(self):
         calls = []

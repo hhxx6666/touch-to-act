@@ -17,15 +17,15 @@ python -m unittest -v
 
 The first command prints the probes, the answer, the evidence IDs and the transport result. The second holds the weighing observation and the allowed actions fixed, swaps only the weak-probe reading, and asks the same planner what to do next; both branches stop at a decision. The third runs the matched-weight comparison, and `--details` gives the full JSON trace of every trial.
 
-## Same 477 g — now what?
+## Same 443 g — now what?
 
 Seed 0 by default. All three opaque cups share one set of noise parameters, so the reading after lifting is identical. The hidden configuration is revealed only when evaluating.
 
 | Hidden contents | Lateral residual force RMS after the weak probe | Next action | Final answer |
 | --- | ---: | --- | --- |
-| Half-filled liquid | 0.1219 N | Carry at low acceleration | Signs of liquid sloshing, observation 2 |
-| Fixed ballast | 0.0054 N | Add a firmer return probe | No internal motion within the probe range, observation 3 |
-| Loose solid | 0.0054 N | Add a firmer return probe | Signs of a loose object striking the cup, observation 3 |
+| Half-filled liquid | 0.1376 N | Carry at low acceleration | Signs of liquid sloshing, observation 2 |
+| Fixed ballast | 0.0038 N | Add a firmer return probe | No internal motion within the probe range, observation 3 |
+| Loose solid | 0.0038 N | Add a firmer return probe | Signs of a loose object striking the cup, observation 3 |
 
 The weak probe traverses 2 cm. The second probe returns along the same path at a higher preset acceleration. After stopping, the controller measures the lateral force RMS for half a second, and during the constant-acceleration phase it measures the largest lateral force jump between adjacent samples. The first gives a sustained-slosh signal, the second a short impact. The firmer probe is what lets a loose solid that stayed put during the weak probe finally shift. An empty cup and a slippery liquid cup are available through `--scenario empty` and `--scenario slippery`.
 
@@ -44,7 +44,7 @@ The fixture approximates liquid with a damped pendulum and a loose solid with on
 
 ## Stress-test the planners
 
-The `stress` simulation condition varies sensor noise, total and moving mass, grip friction, rolling resistance and liquid damping. Matching weights and disturbances stay paired across the three hidden contents. Compare the rule policy with a Gaussian naïve Bayes baseline calibrated on 32 separate reference seeds. Both use the same allowed actions and test seeds.
+The `stress` simulation condition varies sensor noise, total and moving mass, grip friction, rolling resistance and liquid damping. Matching weights and disturbances stay paired across the three hidden contents. Rules and Gaussian naïve Bayes share evaluation seeds 0–11. Bayes calibrates on reference seeds −32 through −1 in a separate random stream. The `touch-to-act:v2` seed scheme uses the stream and signed seed.
 
 ```sh
 python touch_to_act.py --benchmark --condition stress --planner rules --seed 0 --trials 12
@@ -53,8 +53,8 @@ python touch_to_act.py --benchmark --condition stress --planner bayes --seed 0 -
 
 | Active planner, 36 cases per condition | Reference correct | Stress correct | Stress abstentions | Mean stress probes |
 | --- | ---: | ---: | ---: | ---: |
-| Rules | 36 | 25 | 10 | 1.778 |
-| Gaussian naïve Bayes | 36 | 24 | 8 | 1.944 |
+| Rules | 36 | 30 | 6 | 1.778 |
+| Gaussian naïve Bayes | 36 | 26 | 4 | 1.944 |
 
 Both stress runs recorded zero drops, spills and planner errors under the simulator's thresholds. The output reports these outcomes separately from classification accuracy. Use `--details` for the per-trial parameters. Liquid damping is a simplified proxy for viscosity. These results come from simulation.
 

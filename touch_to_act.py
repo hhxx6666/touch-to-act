@@ -70,7 +70,7 @@ def bayes_planner(calibration_seed: int) -> Planner:
     samples = {}
     for seed in range(calibration_seed, calibration_seed + 32):
         for scenario in MATCHED_SCENARIOS:
-            row = run_trial(scenario, rules_planner, seed=seed, protocol="fixed")
+            row = run_trial(scenario, rules_planner, seed=seed, protocol="fixed", stream="calibration")
             for obs in row["observations"][1:]:
                 sample = (obs["lateral_residual_rms_n"], obs["lateral_force_jump_n"])
                 samples.setdefault((obs["after"], row["ground_truth"]), []).append(sample)
@@ -210,8 +210,9 @@ def take_probe(sim: TabletopSim, history: list[Observation], action: str) -> flo
     return distance
 
 
-def run_trial(scenario: str, planner: Planner, *, seed: int, protocol: str, condition: str = "reference") -> dict:
-    sim = TabletopSim(CUPS[scenario], seed, condition)
+def run_trial(scenario: str, planner: Planner, *, seed: int, protocol: str, condition: str = "reference",
+              stream: str = "evaluation") -> dict:
+    sim = TabletopSim(CUPS[scenario], seed, condition, stream=stream)
     history: list[Observation] = []
     trace = []
     position_m = 0.0
@@ -270,7 +271,8 @@ def run_trial(scenario: str, planner: Planner, *, seed: int, protocol: str, cond
     answer = decision.answer
     correct = answer == ANSWERS[scenario]
     return {
-        "scenario": scenario, "seed": seed, "protocol": protocol, "question": QUESTION, "condition": condition,
+        "scenario": scenario, "seed": seed, "stream": stream, "protocol": protocol, "question": QUESTION,
+        "condition": condition,
         "simulation": {"mass_kg": sim.cup.mass_kg, "liquid_mass_kg": sim.cup.liquid_mass_kg,
                        "loose_mass_kg": sim.cup.loose_mass_kg, "grip_friction": sim.cup.friction,
                        "liquid_damping": sim.liquid_damping, "rolling_resistance_mps2": sim.rolling_resistance,
@@ -334,6 +336,7 @@ def benchmark(planner: Planner, seed: int, trials: int, condition: str = "refere
             "handling_failure_rate": handling_failures / len(rows),
         }
     return {"evidence": "simulation", "condition": condition, "seed": seed, "seed_count": trials,
+            "stream": "evaluation", "seed_scheme": "touch-to-act:v2",
             "summary": summary, "trials": results}
 
 
@@ -368,6 +371,7 @@ def main() -> int:
         calibration_seed = args.seed - 32
         planner = bayes_planner(calibration_seed)
         planner_details["calibration_seeds"] = [calibration_seed, args.seed - 1]
+        planner_details["calibration_stream"] = "calibration"
     else:
         planner = {"rules": rules_planner, "baseline": baseline_planner}[args.planner]
 

@@ -33,3 +33,20 @@ jobs:
         run: |
           python -c "import json,sys; d=json.load(open('trial.json',encoding='utf-8')); assert d['answer'] and d['status']; assert isinstance(d['evidence'],list); print('trial ok:', d['answer'], d['evidence'], d['status'])"
           python -c "import json; d=json.load(open('replay.json',encoding='utf-8')); print('replay ok:', type(d).__name__)"
+      - name: Build candidate source and reproducible simulation reports
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        shell: bash
+        run: |
+          mkdir -p candidate
+          git archive --format=zip --prefix=touch-to-act/ --output=candidate/touch-to-act-0.2.0-rc.1.zip "$GITHUB_SHA"
+          for condition in reference stress; do
+            for planner in rules bayes; do
+              python touch_to_act.py --benchmark --condition "$condition" --planner "$planner" --seed 0 --trials 12 --details > "candidate/$condition-$planner.json"
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        with:
+          name: touch-to-act-${{ github.sha }}
+          path: candidate/
+          if-no-files-found: error
