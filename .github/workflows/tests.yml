@@ -38,7 +38,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p candidate
-          git archive --format=zip --prefix=touch-to-act/ --output=candidate/touch-to-act-0.2.0-rc.1.zip "$GITHUB_SHA"
+          git archive --format=zip --prefix=touch-to-act/ --output=candidate/touch-to-act-0.2.0.zip "$GITHUB_SHA"
           for condition in reference stress; do
             for planner in rules bayes; do
               python touch_to_act.py --benchmark --condition "$condition" --planner "$planner" --seed 0 --trials 12 --details > "candidate/$condition-$planner.json"
