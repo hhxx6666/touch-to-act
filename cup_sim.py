@@ -30,6 +30,7 @@ CUPS = {
     "slippery": Cup(0.46, liquid_mass_kg=0.24, friction=0.28),
 }
 MATCHED_SCENARIOS = ("half-full", "solid-load", "loose-object")
+CONDITIONS = ("reference", "stress")
 ANSWERS = {
     "empty": "no_motion_detected",
     "half-full": "liquid_like",
@@ -56,7 +57,9 @@ class CupDropped(Exception):
 
 
 class TabletopSim:
-    def __init__(self, cup: Cup, seed: int):
+    def __init__(self, cup: Cup, seed: int, condition: str = "reference"):
+        if condition not in CONDITIONS:
+            raise ValueError(f"Unknown simulator condition: {condition}")
         rng = Random(seed)
         self.cup = replace(cup, mass_kg=cup.mass_kg + rng.uniform(-0.025, 0.025))
         self.noise_phase = rng.uniform(0, math.tau)
@@ -65,6 +68,21 @@ class TabletopSim:
         self.liquid_damping = rng.uniform(0.16, 0.26)
         self.rolling_resistance = rng.uniform(0.96, 1.08)
         self.track_half_width_m = rng.uniform(0.004, 0.007)
+        self.vertical_noise_n = 0.009
+        if condition == "stress":
+            # Share test conditions across the hidden contents for each seed.
+            payload_scale = rng.uniform(0.35, 1.25)
+            self.cup = replace(
+                self.cup,
+                mass_kg=self.cup.mass_kg * rng.uniform(0.85, 1.25),
+                liquid_mass_kg=self.cup.liquid_mass_kg * payload_scale,
+                loose_mass_kg=self.cup.loose_mass_kg * payload_scale,
+                friction=self.cup.friction * rng.uniform(0.40, 1.0),
+            )
+            self.noise_n = rng.uniform(0.006, 0.065)
+            self.vertical_noise_n = rng.uniform(0.009, 0.045)
+            self.liquid_damping = rng.uniform(0.20, 1.30)
+            self.rolling_resistance = rng.uniform(0.55, 1.80)
         self.steps = 0
         self.grip_n = 8.0
         self.slip_events = 0
@@ -125,7 +143,7 @@ class TabletopSim:
                 raise CupDropped
         self.slipping = grip_deficit > 0
 
-        vertical_noise = 0.009 * math.sin(self.steps * 0.71 + self.noise_phase)
+        vertical_noise = self.vertical_noise_n * math.sin(self.steps * 0.71 + self.noise_phase)
         lateral_noise = self.noise_n * math.sin(self.steps * 1.13 + self.noise_phase)
         return wrist_load + vertical_noise, lateral_force + lateral_noise
 

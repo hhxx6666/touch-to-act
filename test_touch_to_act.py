@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from touch_to_act import (
-    Decision, benchmark, openai_planner, replay, rules_planner, run_trial,
+    Decision, bayes_planner, benchmark, openai_planner, replay, rules_planner, run_trial,
 )
 
 
@@ -50,6 +50,18 @@ class ExperimentTests(unittest.TestCase):
         self.assertEqual(summary["fixed"]["correct"], summary["active"]["correct"])
         self.assertEqual(summary["active"]["correct"], 36)
         self.assertLess(summary["active"]["mean_probes"], summary["fixed"]["mean_probes"])
+
+    def test_stress_cases_still_match_weight_and_vary_reproducibly(self):
+        planner = bayes_planner(-32)
+        stress = benchmark(planner, seed=0, trials=12, condition="stress")
+        self.assertEqual(stress, benchmark(planner, seed=0, trials=12, condition="stress"))
+        reference = benchmark(planner, seed=0, trials=12)
+        rows = [row for row in stress["trials"] if row["seed"] == 0 and row["protocol"] == "active"]
+        self.assertEqual(len(rows), 3)
+        self.assertTrue(all(row["observations"][0] == rows[0]["observations"][0] for row in rows))
+        self.assertNotEqual(stress["trials"][0]["simulation"], reference["trials"][0]["simulation"])
+        self.assertLess(stress["summary"]["active"]["accuracy"], reference["summary"]["active"]["accuracy"])
+        self.assertGreater(stress["summary"]["active"]["abstained"], 0)
 
     def test_openai_request_is_blind_and_two_feedback_rounds_execute(self):
         calls = []

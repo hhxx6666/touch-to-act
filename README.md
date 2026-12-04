@@ -42,6 +42,22 @@ Every protocol uses the same 12 seeds, three matched-weight cups per seed, 36 ro
 
 The fixture approximates liquid with a damped pendulum and a loose solid with one-dimensional sliding plus impact, and models slipping and spilling with thresholds. The rule thresholds are set against this simulated signal. These numbers show the protocol can separate the cases. Real liquids and solids can produce overlapping signals, so recalibrating against measured data — and keeping the abstain option — is the sensible next step.
 
+## Stress-test the planners
+
+The `stress` simulation condition varies sensor noise, total and moving mass, grip friction, rolling resistance and liquid damping. Matching weights and disturbances stay paired across the three hidden contents. Compare the rule policy with a Gaussian naïve Bayes baseline calibrated on 32 separate reference seeds. Both use the same allowed actions and test seeds.
+
+```sh
+python touch_to_act.py --benchmark --condition stress --planner rules --seed 0 --trials 12
+python touch_to_act.py --benchmark --condition stress --planner bayes --seed 0 --trials 12
+```
+
+| Active planner, 36 cases per condition | Reference correct | Stress correct | Stress abstentions | Mean stress probes |
+| --- | ---: | ---: | ---: | ---: |
+| Rules | 36 | 25 | 10 | 1.778 |
+| Gaussian naïve Bayes | 36 | 24 | 8 | 1.944 |
+
+Both stress runs recorded zero drops, spills and planner errors under the simulator's thresholds. The output reports these outcomes separately from classification accuracy. Use `--details` for the per-trial parameters. Liquid damping is a simplified proxy for viscosity. These results come from simulation.
+
 ## Connect GPT
 
 Set `OPENAI_API_KEY` in the local environment, then run the commands below. `--model` or `OPENAI_MODEL` overrides the default `gpt-5.4-mini`.
@@ -50,6 +66,7 @@ Set `OPENAI_API_KEY` in the local environment, then run the commands below. `--m
 python touch_to_act.py --planner openai --scenario loose-object
 python touch_to_act.py --planner openai --replay
 python touch_to_act.py --planner openai --benchmark --trials 1
+python touch_to_act.py --planner openai --benchmark --condition stress --seed 0 --trials 1
 ```
 
 The Responses API receives only the question, the observations so far and the allowed actions. The scenario name, the seed and the ground truth stay local. The response carries an action, an answer, evidence IDs and one sentence of reasoning. Actions fixed by the protocol are executed locally; the action the model chooses is validated by the local program. On a timeout or an invalid decision the simulation puts the cup down. A single active trial makes at most 3 API requests, a replay 2, and each benchmark seed at most 18. The adapter and its error paths are tested against stubbed responses; live model performance is still unmeasured.

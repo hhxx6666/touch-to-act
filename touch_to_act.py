@@ -6,12 +6,12 @@ import math
 import os
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from statistics import mean
+from statistics import mean, pstdev
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from cup_sim import (
-    ANSWERS, CUPS, DT, LIFT_M, MATCHED_SCENARIOS, PROBES, TARGET_M,
+    ANSWERS, CONDITIONS, CUPS, DT, LIFT_M, MATCHED_SCENARIOS, PROBES, TARGET_M,
     CupDropped, Observation, TabletopSim,
 )
 
@@ -64,6 +64,46 @@ def rules_planner(history: tuple[Observation, ...], allowed: tuple[str, ...]) ->
 def baseline_planner(_history: tuple[Observation, ...], allowed: tuple[str, ...]) -> Decision:
     action = "probe" if "probe" in allowed else "carry"
     return Decision(action, "uncertain", (), "Fixed-action transport baseline.")
+
+
+def bayes_planner(calibration_seed: int) -> Planner:
+    samples = {}
+    for seed in range(calibration_seed, calibration_seed + 32):
+        for scenario in MATCHED_SCENARIOS:
+            row = run_trial(scenario, rules_planner, seed=seed, protocol="fixed")
+            for obs in row["observations"][1:]:
+                sample = (obs["lateral_residual_rms_n"], obs["lateral_force_jump_n"])
+                samples.setdefault((obs["after"], row["ground_truth"]), []).append(sample)
+    models = {}
+    for (action, answer), rows in samples.items():
+        models.setdefault(action, {})[answer] = [
+            (mean(values), max(0.012, pstdev(values))) for values in zip(*rows)
+        ]
+
+    def decide(history: tuple[Observation, ...], allowed: tuple[str, ...]) -> Decision:
+        obs = history[-1]
+        evidence = (obs.id,)
+        if obs.after == "lift":
+            action = "probe" if "probe" in allowed else "set_down"
+            return Decision(action, "uncertain", evidence, "Weight gives no motion features.")
+        values = (obs.lateral_residual_rms_n, obs.lateral_force_jump_n)
+        likelihoods = {}
+        in_range = {}
+        for answer, parameters in models[obs.after].items():
+            deviations = [(value - center) / scale for value, (center, scale) in zip(values, parameters)]
+            likelihoods[answer] = sum(-0.5 * z**2 - math.log(scale)
+                                      for z, (_, scale) in zip(deviations, parameters))
+            in_range[answer] = all(abs(z) <= 3 for z in deviations)
+        answer = max(likelihoods, key=likelihoods.get)
+        confidence = 1 / sum(math.exp(score - likelihoods[answer]) for score in likelihoods.values())
+        quiet_weak_probe = obs.after == "probe" and answer == "no_motion_detected"
+        if confidence >= 0.95 and in_range[answer] and not quiet_weak_probe:
+            action = "carry" if answer == "no_motion_detected" and not obs.slip_events else "carry_slow"
+            return Decision(action, answer, evidence, f"Calibrated force-feature posterior {confidence:.2f}.")
+        action = "probe_firm" if "probe_firm" in allowed else "set_down"
+        return Decision(action, "uncertain", evidence, "The calibrated features did not establish a class.")
+
+    return decide
 
 
 def openai_planner(api_key: str, model: str) -> Planner:
@@ -170,8 +210,8 @@ def take_probe(sim: TabletopSim, history: list[Observation], action: str) -> flo
     return distance
 
 
-def run_trial(scenario: str, planner: Planner, *, seed: int, protocol: str) -> dict:
-    sim = TabletopSim(CUPS[scenario], seed)
+def run_trial(scenario: str, planner: Planner, *, seed: int, protocol: str, condition: str = "reference") -> dict:
+    sim = TabletopSim(CUPS[scenario], seed, condition)
     history: list[Observation] = []
     trace = []
     position_m = 0.0
@@ -230,7 +270,11 @@ def run_trial(scenario: str, planner: Planner, *, seed: int, protocol: str) -> d
     answer = decision.answer
     correct = answer == ANSWERS[scenario]
     return {
-        "scenario": scenario, "seed": seed, "protocol": protocol, "question": QUESTION,
+        "scenario": scenario, "seed": seed, "protocol": protocol, "question": QUESTION, "condition": condition,
+        "simulation": {"mass_kg": sim.cup.mass_kg, "liquid_mass_kg": sim.cup.liquid_mass_kg,
+                       "loose_mass_kg": sim.cup.loose_mass_kg, "grip_friction": sim.cup.friction,
+                       "liquid_damping": sim.liquid_damping, "rolling_resistance_mps2": sim.rolling_resistance,
+                       "lateral_noise_amplitude_n": sim.noise_n, "vertical_noise_amplitude_n": sim.vertical_noise_n},
         "answer": answer, "answer_text": ANSWER_TEXT[answer], "evidence": decision.evidence,
         "ground_truth": ANSWERS[scenario], "correct": correct, "status": status,
         "success": status == "delivered" and not sim.spill,
@@ -264,9 +308,11 @@ def replay(planner: Planner, seed: int) -> dict:
     }
 
 
-def benchmark(planner: Planner, seed: int, trials: int) -> dict:
+def benchmark(planner: Planner, seed: int, trials: int, condition: str = "reference") -> dict:
+    if trials < 1:
+        raise ValueError("Benchmark requires at least one seed.")
     results = [
-        run_trial(scenario, planner, seed=current, protocol=protocol)
+        run_trial(scenario, planner, seed=current, protocol=protocol, condition=condition)
         for current in range(seed, seed + trials)
         for scenario in MATCHED_SCENARIOS
         for protocol in PROTOCOLS
@@ -274,26 +320,33 @@ def benchmark(planner: Planner, seed: int, trials: int) -> dict:
     summary = {}
     for protocol in PROTOCOLS:
         rows = [row for row in results if row["protocol"] == protocol]
+        handling_failures = sum(row["simulated_spill"] or row["status"] in {"dropped", "planner_error"} for row in rows)
         summary[protocol] = {
             "n": len(rows), "correct": sum(row["correct"] for row in rows),
+            "accuracy": sum(row["correct"] for row in rows) / len(rows),
             "abstained": sum(row["answer"] == "uncertain" for row in rows),
             "mean_probes": round(mean(row["probe_count"] for row in rows), 3),
             "spill_free_deliveries": sum(row["success"] for row in rows),
             "spills": sum(row["simulated_spill"] for row in rows),
+            "drops": sum(row["status"] == "dropped" for row in rows),
             "planner_errors": sum(row["status"] == "planner_error" for row in rows),
+            "handling_failures": handling_failures,
+            "handling_failure_rate": handling_failures / len(rows),
         }
-    return {"summary": summary, "trials": results}
+    return {"evidence": "simulation", "condition": condition, "seed": seed, "seed_count": trials,
+            "summary": summary, "trials": results}
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scenario", choices=CUPS, default="half-full")
-    parser.add_argument("--planner", choices=("rules", "baseline", "openai"), default="rules")
+    parser.add_argument("--planner", choices=("rules", "baseline", "bayes", "openai"), default="rules")
     parser.add_argument("--protocol", choices=PROTOCOLS, default="active")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--benchmark", action="store_true", help="compare four protocols on matched cups")
     mode.add_argument("--replay", action="store_true", help="replace only the weak-probe reading and compare next actions")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--condition", choices=CONDITIONS, default="reference")
     parser.add_argument("--trials", type=int, help="number of matched seeds for --benchmark")
     parser.add_argument("--details", action="store_true", help="include all benchmark traces")
     parser.add_argument("--model", default=os.getenv("OPENAI_MODEL") or "gpt-5.4-mini")
@@ -302,11 +355,19 @@ def main() -> int:
         parser.error("--trials requires --benchmark and must be positive")
     if args.details and not args.benchmark:
         parser.error("--details requires --benchmark")
+    if args.replay and args.condition != "reference":
+        parser.error("--replay uses the reference condition")
+    planner_details = {}
     if args.planner == "openai":
         api_key = os.getenv("OPENAI_API_KEY", "").strip()
         if not api_key:
             parser.error("--planner openai requires OPENAI_API_KEY")
         planner = openai_planner(api_key, args.model)
+        planner_details["model"] = args.model
+    elif args.planner == "bayes":
+        calibration_seed = args.seed - 32
+        planner = bayes_planner(calibration_seed)
+        planner_details["calibration_seeds"] = [calibration_seed, args.seed - 1]
     else:
         planner = {"rules": rules_planner, "baseline": baseline_planner}[args.planner]
 
@@ -318,15 +379,15 @@ def main() -> int:
             return 1
         exit_code = 0
     elif args.benchmark:
-        result = benchmark(planner, args.seed, args.trials or (1 if args.planner == "openai" else 12))
+        result = benchmark(planner, args.seed, args.trials or (1 if args.planner == "openai" else 12), args.condition)
         exit_code = int(any(row["planner_errors"] for row in result["summary"].values()))
         if not args.details:
             del result["trials"]
     else:
-        result = run_trial(args.scenario, planner, seed=args.seed, protocol=args.protocol)
+        result = run_trial(args.scenario, planner, seed=args.seed, protocol=args.protocol, condition=args.condition)
         exit_code = int(result["status"] in ("dropped", "planner_error") or result["simulated_spill"])
 
-    print(json.dumps({"planner": args.planner, **result}, indent=2))
+    print(json.dumps({"planner": args.planner, **planner_details, **result}, indent=2))
     return exit_code
 
 

@@ -42,6 +42,22 @@ python -m unittest -v
 
 仿真使用阻尼摆近似液体、用一维滑动和碰撞近似松动固体，并用阈值模拟滑动与溢出。规则阈值按这组模拟信号设定。这些结果验证了实验流程的可区分性。真实液体与固体可能给出重叠的信号，适合用实测数据重新标定，保留弃答选项。
 
+## 扰动条件下的策略对照
+
+`stress` 仿真条件会改变传感器噪声、总质量、可移动载荷质量、夹持摩擦、滚动阻力和液体阻尼。同一随机种子的三只杯依然等重，使用相同的扰动参数。高斯朴素贝叶斯基线先在 32 个独立的参考种子上校准，再和规则策略使用相同的测试种子与动作限制。
+
+```sh
+python touch_to_act.py --benchmark --condition stress --planner rules --seed 0 --trials 12
+python touch_to_act.py --benchmark --condition stress --planner bayes --seed 0 --trials 12
+```
+
+| 主动试探策略，每种条件 36 轮 | 参考条件答对 | 扰动条件答对 | 扰动条件弃答 | 扰动条件平均试探次数 |
+| --- | ---: | ---: | ---: | ---: |
+| 规则 | 36 | 25 | 10 | 1.778 |
+| 高斯朴素贝叶斯 | 36 | 24 | 8 | 1.944 |
+
+两个扰动试验均未触发仿真中的掉落、溢出或策略错误。输出分别报告这些结果和分类正确率。加 `--details` 可查看每轮参数。液体黏度在仿真中用液体阻尼近似。
+
 ## 接入 GPT
 
 在本机环境设置 `OPENAI_API_KEY`，然后运行以下命令。`--model` 或 `OPENAI_MODEL` 可以覆盖默认的 `gpt-5.4-mini`。
@@ -50,6 +66,7 @@ python -m unittest -v
 python touch_to_act.py --planner openai --scenario loose-object
 python touch_to_act.py --planner openai --replay
 python touch_to_act.py --planner openai --benchmark --trials 1
+python touch_to_act.py --planner openai --benchmark --condition stress --seed 0 --trials 1
 ```
 
 Responses API 只收到问题、已有观测和允许的动作。场景名称、种子与标准答案留在本地。API 返回动作、答案、证据编号和一句理由。发送前的固定动作由实验协议执行。模型选择的动作由本地程序校验。超时或非法决策时仿真会放下杯子。单次主动试验最多 3 次 API 请求，回放 2 次，每个评测种子最多 18 次。接口和异常路径已用模拟响应验证，真实模型表现仍待测量。

@@ -27,6 +27,7 @@ jobs:
           python touch_to_act.py --scenario loose-object > trial.json
           python touch_to_act.py --replay > replay.json
           python touch_to_act.py --benchmark
+          python touch_to_act.py --benchmark --condition stress --planner bayes --trials 3
       - name: Check the trial output is a complete decision
         shell: bash
         run: |
