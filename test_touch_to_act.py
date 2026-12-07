@@ -4,10 +4,16 @@ import unittest
 from unittest.mock import patch
 
 from cup_sim import simulation_rng
-
 from touch_to_act import (
-    DEFAULT_OPENAI_BASE_URL, Decision, bayes_planner, benchmark, openai_planner,
-    openai_responses_url, replay, rules_planner, run_trial,
+    DEFAULT_OPENAI_BASE_URL,
+    Decision,
+    bayes_planner,
+    benchmark,
+    openai_planner,
+    openai_responses_url,
+    replay,
+    rules_planner,
+    run_trial,
 )
 
 

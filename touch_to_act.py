@@ -12,10 +12,18 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from cup_sim import (
-    ANSWERS, CONDITIONS, CUPS, DT, LIFT_M, MATCHED_SCENARIOS, PROBES, TARGET_M,
-    CupDropped, Observation, TabletopSim,
+    ANSWERS,
+    CONDITIONS,
+    CUPS,
+    DT,
+    LIFT_M,
+    MATCHED_SCENARIOS,
+    PROBES,
+    TARGET_M,
+    CupDropped,
+    Observation,
+    TabletopSim,
 )
-
 
 __version__ = "0.2.0"
 DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
@@ -205,9 +213,10 @@ def choose_action(planner: Planner, history: list[Observation], allowed: tuple[s
         type(ref) is not int or ref not in ids for ref in decision.evidence
     ):
         raise PlannerError("planner cited a nonexistent observation")
-    if decision.answer != "uncertain":
-        if decision.action in PROBES or not any(obs.id in decision.evidence and obs.after in PROBES for obs in history):
-            raise PlannerError("a definite answer requires probe evidence and a terminal action")
+    if decision.answer != "uncertain" and (
+        decision.action in PROBES or not any(obs.id in decision.evidence and obs.after in PROBES for obs in history)
+    ):
+        raise PlannerError("a definite answer requires probe evidence and a terminal action")
     return decision
 
 
