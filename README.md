@@ -2,11 +2,13 @@
 
 **What is moving inside an opaque cup?** A standard-library Python experiment in tactile probing. The assistant weighs the cup first, then decides whether to probe. From the feedback it can run one more probe, change how it carries the cup, or put the cup down when the evidence is insufficient. Every conclusion traces back to the wrist-force observations that produced it.
 
-[简体中文](README.zh-CN.md) · MIT
+[简体中文](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
+
+![Lateral wrist-force probing signatures and adaptive stopping flow across three matched-weight opaque cups](docs/probing-waveforms.svg)
 
 ## Run it
 
-Python 3.10 or newer, no dependencies. Run from the project directory.
+Python 3.10 or newer, no third-party dependencies. Run directly from the repository directory or install the CLI entry point with `pip install -e .`:
 
 ```bash
 python touch_to_act.py --scenario loose-object
@@ -14,6 +16,8 @@ python touch_to_act.py --replay
 python touch_to_act.py --benchmark
 python -m unittest -v
 ```
+
+After `pip install -e .`, the same commands work as `touch-to-act --scenario loose-object` (or `touch-to-act --version`).
 
 The first command prints the probes, the answer, the evidence IDs and the transport result. The second holds the weighing observation and the allowed actions fixed, swaps only the weak-probe reading, and asks the same planner what to do next; both branches stop at a decision. The third runs the matched-weight comparison, and `--details` gives the full JSON trace of every trial.
 
@@ -60,7 +64,7 @@ Both stress runs recorded zero drops, spills and planner errors under the simula
 
 ## Connect GPT
 
-Set `OPENAI_API_KEY` in the local environment, then run the commands below. `--model` or `OPENAI_MODEL` overrides the default `gpt-5.4-mini`.
+Set `OPENAI_API_KEY` in the local environment, then run the commands below. `--model` or `OPENAI_MODEL` overrides the default `gpt-5.4-mini`, and `OPENAI_BASE_URL` (default `https://api.openai.com/v1`) routes requests through a custom gateway or OpenAI-compatible Responses API endpoint.
 
 ```bash
 python touch_to_act.py --planner openai --scenario loose-object

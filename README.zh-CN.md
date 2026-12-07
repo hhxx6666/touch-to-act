@@ -2,11 +2,13 @@
 
 **不透明杯里有什么在动？** 一个只用 Python 标准库的触觉试探实验。助手先称重，再决定是否试探。它可以根据反馈加做一次试探、改变搬运方式，或在证据不足时放下杯子。每个结论都能回溯到对应的腕部受力观测。
 
-[English](README.md) · MIT
+[English](README.md) · [变更记录](CHANGELOG.md) · [MIT](LICENSE)
+
+![三只等重不透明杯的侧向残余力波形与自适应试探决策流程](docs/probing-waveforms.svg)
 
 ## 立即运行
 
-需要 Python 3.10 或更新版本，无需安装依赖。请在解压后的项目目录运行。
+需要 Python 3.10 或更新版本，无需第三方依赖。可在项目目录直接运行，或执行 `pip install -e .` 安装 `touch-to-act` 命令行入口：
 
 ```bash
 python touch_to_act.py --scenario loose-object
@@ -14,6 +16,8 @@ python touch_to_act.py --replay
 python touch_to_act.py --benchmark
 python -m unittest -v
 ```
+
+安装后也可直接运行 `touch-to-act --scenario loose-object` 或 `touch-to-act --version`。
 
 第一条命令输出试探、答案、证据编号和搬运结果。第二条保留相同的称重观测和可选动作，仅替换轻探后的读数，再问同一个决策器下一步怎么做。两条回放分支都止于决策。第三条运行等重仿真对照，使用 `--details` 可取得每轮完整 JSON 轨迹。
 
@@ -60,7 +64,7 @@ python touch_to_act.py --benchmark --condition stress --planner bayes --seed 0 -
 
 ## 接入 GPT
 
-在本机环境设置 `OPENAI_API_KEY`，然后运行以下命令。`--model` 或 `OPENAI_MODEL` 可以覆盖默认的 `gpt-5.4-mini`。
+在本机环境设置 `OPENAI_API_KEY`，然后运行以下命令。`--model` 或 `OPENAI_MODEL` 可以覆盖默认的 `gpt-5.4-mini`；如需通过企业网关、代理或兼容 Responses API 的本地服务调用，可同时设置 `OPENAI_BASE_URL`（默认 `https://api.openai.com/v1`）。
 
 ```bash
 python touch_to_act.py --planner openai --scenario loose-object

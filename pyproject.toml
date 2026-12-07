@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "touch-to-act"
+version = "0.2.0"
+description = "Standard-library Python tactile probing simulation comparing probe budgets and planners"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/hhxx6666/touch-to-act"
+Repository = "https://github.com/hhxx6666/touch-to-act"
+Issues = "https://github.com/hhxx6666/touch-to-act/issues"
+Changelog = "https://github.com/hhxx6666/touch-to-act/blob/main/CHANGELOG.md"
+
+[project.scripts]
+touch-to-act = "touch_to_act:main"
+
+[tool.setuptools]
+py-modules = ["cup_sim", "touch_to_act"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 120

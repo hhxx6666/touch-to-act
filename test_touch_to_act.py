@@ -6,7 +6,8 @@ from unittest.mock import patch
 from cup_sim import simulation_rng
 
 from touch_to_act import (
-    Decision, bayes_planner, benchmark, openai_planner, replay, rules_planner, run_trial,
+    DEFAULT_OPENAI_BASE_URL, Decision, bayes_planner, benchmark, openai_planner,
+    openai_responses_url, replay, rules_planner, run_trial,
 )
 
 
@@ -132,6 +133,28 @@ class ExperimentTests(unittest.TestCase):
         self.assertEqual(result["status"], "set_down")
         self.assertFalse(result["correct"] or result["success"])
         self.assertIsNone(result["carry_peak_slosh_deg"])
+
+    def test_openai_base_url_normalization_and_override(self):
+        self.assertEqual(openai_responses_url(None), f"{DEFAULT_OPENAI_BASE_URL}/responses")
+        self.assertEqual(openai_responses_url("   "), f"{DEFAULT_OPENAI_BASE_URL}/responses")
+        self.assertEqual(
+            openai_responses_url("https://proxy.example/openai/v1///"),
+            "https://proxy.example/openai/v1/responses",
+        )
+        with self.assertRaises(ValueError):
+            openai_responses_url("file:///tmp/responses")
+
+        urls = []
+        decision = {"action": "set_down", "answer": "uncertain", "evidence": [1], "reason": "Stop."}
+
+        def respond(request, *, timeout):
+            urls.append(request.full_url)
+            return json_response(decision)
+
+        with patch("touch_to_act.urlopen", side_effect=respond):
+            planner = openai_planner("test-key", "test-model", base_url="https://proxy.example/v1/")
+            run_trial("half-full", planner, seed=0, protocol="active")
+        self.assertEqual(urls, ["https://proxy.example/v1/responses"])
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from statistics import mean, pstdev
 from urllib.error import HTTPError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from cup_sim import (
@@ -16,6 +17,8 @@ from cup_sim import (
 )
 
 
+__version__ = "0.2.0"
+DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
 QUESTION = "What is moving inside the cup, and how should it be handled?"
 ANSWER_TEXT = {
     "liquid_like": "The force pattern is consistent with sloshing liquid.",
@@ -106,7 +109,17 @@ def bayes_planner(calibration_seed: int) -> Planner:
     return decide
 
 
-def openai_planner(api_key: str, model: str) -> Planner:
+def openai_responses_url(base_url: str | None = None) -> str:
+    raw = (base_url if base_url is not None else os.getenv("OPENAI_BASE_URL", "")).strip()
+    base = (raw or DEFAULT_OPENAI_BASE_URL).rstrip("/")
+    parsed = urlsplit(base)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise ValueError("OPENAI_BASE_URL must be an http or https URL")
+    return f"{base}/responses"
+
+
+def openai_planner(api_key: str, model: str, base_url: str | None = None) -> Planner:
+    endpoint = openai_responses_url(base_url)
     instructions = (
         "Interpret an opaque cup in a simplified wrist-force simulator. No image or true contents "
         "are supplied. Weight can be identical for different contents. The lateral residual RMS is "
@@ -147,7 +160,7 @@ def openai_planner(api_key: str, model: str) -> Planner:
             "text": {"format": {"type": "json_schema", "name": "cup_decision", "strict": True, "schema": schema}},
         }
         request = Request(
-            "https://api.openai.com/v1/responses",
+            endpoint,
             data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST",
@@ -342,6 +355,7 @@ def benchmark(planner: Planner, seed: int, trials: int, condition: str = "refere
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("--scenario", choices=CUPS, default="half-full")
     parser.add_argument("--planner", choices=("rules", "baseline", "bayes", "openai"), default="rules")
     parser.add_argument("--protocol", choices=PROTOCOLS, default="active")
@@ -365,7 +379,10 @@ def main() -> int:
         api_key = os.getenv("OPENAI_API_KEY", "").strip()
         if not api_key:
             parser.error("--planner openai requires OPENAI_API_KEY")
-        planner = openai_planner(api_key, args.model)
+        try:
+            planner = openai_planner(api_key, args.model, os.getenv("OPENAI_BASE_URL"))
+        except ValueError as exc:
+            parser.error(str(exc))
         planner_details["model"] = args.model
     elif args.planner == "bayes":
         calibration_seed = args.seed - 32

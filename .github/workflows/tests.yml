@@ -6,11 +6,25 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Run ruff static checks
+        run: |
+          python -m pip install ruff
+          ruff check .
+
   tests:
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]
-        python: ['3.10', '3.11', '3.12']
+        python: ['3.10', '3.11', '3.12', '3.13']
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -33,19 +47,25 @@ jobs:
         run: |
           python -c "import json,sys; d=json.load(open('trial.json',encoding='utf-8')); assert d['answer'] and d['status']; assert isinstance(d['evidence'],list); print('trial ok:', d['answer'], d['evidence'], d['status'])"
           python -c "import json; d=json.load(open('replay.json',encoding='utf-8')); print('replay ok:', type(d).__name__)"
+      - name: Verify editable package install and CLI entry point
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        run: |
+          python -m pip install --no-build-isolation --no-deps -e .
+          touch-to-act --version
       - name: Build candidate source and reproducible simulation reports
-        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
         shell: bash
         run: |
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
           mkdir -p candidate
-          git archive --format=zip --prefix=touch-to-act/ --output=candidate/touch-to-act-0.2.0.zip "$GITHUB_SHA"
+          git archive --format=zip --prefix=touch-to-act/ --output="candidate/touch-to-act-${version}.zip" "$GITHUB_SHA"
           for condition in reference stress; do
             for planner in rules bayes; do
               python touch_to_act.py --benchmark --condition "$condition" --planner "$planner" --seed 0 --trials 12 --details > "candidate/$condition-$planner.json"
             done
           done
       - uses: actions/upload-artifact@v4
-        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
         with:
           name: touch-to-act-${{ github.sha }}
           path: candidate/

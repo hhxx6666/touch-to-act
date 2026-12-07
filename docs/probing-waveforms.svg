@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 400" role="img" aria-labelledby="title desc">
+  <title id="title">Touch to Act: Tactile Probing Waveforms and Adaptive Decision Tree</title>
+  <desc id="desc">Comparison of lateral wrist force during weak and firm probes for three matched-weight 443 g opaque cups: half-filled liquid, loose solid, and fixed ballast, alongside the adaptive probing decision flow.</desc>
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .card { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.2; rx: 10; }
+      .title { font: 700 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #0f172a; }
+      .sub { font: 500 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #475569; }
+      .label { font: 600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #1e293b; }
+      .tiny { font: 500 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #475569; }
+      .axis { stroke: #94a3b8; stroke-width: 1; }
+      .grid { stroke: #e2e8f0; stroke-width: 1; stroke-dasharray: 3 3; }
+      .thresh { stroke: #f59e0b; stroke-width: 1.2; stroke-dasharray: 5 4; }
+      .liquid { fill: none; stroke: #0284c7; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+      .loose { fill: none; stroke: #dc2626; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+      .fixed { fill: none; stroke: #16a34a; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+      .node { fill: #f1f5f9; stroke: #64748b; stroke-width: 1.2; rx: 8; }
+      .node-liquid { fill: #e0f2fe; stroke: #0284c7; stroke-width: 1.4; rx: 8; }
+      .node-loose { fill: #fee2e2; stroke: #dc2626; stroke-width: 1.4; rx: 8; }
+      .node-fixed { fill: #dcfce7; stroke: #16a34a; stroke-width: 1.4; rx: 8; }
+      .arrow { stroke: #475569; stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+    </style>
+    <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#475569" />
+    </marker>
+  </defs>
+
+  <rect width="920" height="400" class="bg" rx="12" />
+
+  <!-- Header -->
+  <text x="24" y="34" class="title">Same 443 g Lift Reading — How Adaptive Tactile Probing Separates Hidden Contents</text>
+  <text x="24" y="54" class="sub">Seed 0 reference fixture · Weak probe (2 cm @ 0.9 m/s²) catches liquid slosh immediately; firm return probe (−2 cm @ 2.1 m/s²) dislodges loose solids</text>
+
+  <!-- Left panel: Waveforms -->
+  <rect x="24" y="72" width="540" height="304" class="card" />
+  <text x="42" y="96" class="label">Lateral Wrist-Force Signatures (Post-Stop Residual &amp; Impact Jump)</text>
+
+  <!-- Row 1: Half-filled liquid -->
+  <text x="42" y="124" class="label" fill="#0284c7">Half-filled liquid</text>
+  <text x="165" y="124" class="tiny">Weak probe RMS = 0.1376 N (≥ 0.06 N) → stop early</text>
+  <line x1="42" y1="162" x2="544" y2="162" class="axis" />
+  <line x1="292" y1="130" x2="292" y2="190" class="grid" />
+  <line x1="42" y1="145" x2="292" y2="145" class="thresh" />
+  <path class="liquid" d="M 42 162 L 62 162 C 74 128, 86 128, 98 162 C 110 192, 122 192, 134 162 C 146 138, 158 138, 170 162 C 182 182, 194 182, 206 162 C 218 147, 230 147, 242 162 C 254 173, 266 173, 278 162 L 292 158" />
+  <text x="315" y="166" class="tiny">Firm probe skipped (1 probe used)</text>
+
+  <!-- Row 2: Loose solid -->
+  <text x="42" y="216" class="label" fill="#dc2626">Loose solid</text>
+  <text x="165" y="216" class="tiny">Weak RMS = 0.0038 N (stuck) · Firm jump ≥ 0.22 N (impact)</text>
+  <line x1="42" y1="254" x2="544" y2="254" class="axis" />
+  <line x1="292" y1="222" x2="292" y2="282" class="grid" />
+  <line x1="292" y1="230" x2="544" y2="230" class="thresh" />
+  <path class="loose" d="M 42 254 Q 90 252, 140 255 T 240 253 T 292 254 L 340 254 L 352 253 L 362 216 L 372 276 L 382 246 L 394 256 L 420 253 L 470 255 L 544 254" />
+  <text x="378" y="232" class="tiny" fill="#dc2626">sharp wall impact</text>
+
+  <!-- Row 3: Fixed ballast -->
+  <text x="42" y="308" class="label" fill="#16a34a">Fixed ballast</text>
+  <text x="165" y="308" class="tiny">Weak RMS = 0.0038 N · Firm RMS ≤ 0.025 N &amp; jump ≤ 0.05 N</text>
+  <line x1="42" y1="342" x2="544" y2="342" class="axis" />
+  <line x1="292" y1="312" x2="292" y2="362" class="grid" />
+  <path class="fixed" d="M 42 342 Q 80 340, 120 343 T 200 341 T 292 342 T 380 340 T 465 343 T 544 342" />
+
+  <!-- Phase footer labels -->
+  <text x="120" y="368" class="tiny">Phase 1: Weak probe (obs 2)</text>
+  <text x="365" y="368" class="tiny">Phase 2: Firm return probe (obs 3)</text>
+
+  <!-- Right panel: Decision tree -->
+  <rect x="580" y="72" width="316" height="304" class="card" />
+  <text x="598" y="96" class="label">Adaptive Stopping Flow (1.67 mean probes)</text>
+
+  <rect x="650" y="110" width="176" height="34" class="node" />
+  <text x="738" y="131" text-anchor="middle" class="label">1. Lift &amp; Weigh (443 g)</text>
+
+  <line x1="738" y1="144" x2="738" y2="164" class="arrow" />
+
+  <rect x="635" y="166" width="206" height="34" class="node" />
+  <text x="738" y="187" text-anchor="middle" class="label">2. Weak Probe (obs 2)</text>
+
+  <!-- Branch left: liquid -->
+  <path class="arrow" d="M 685 200 L 642 228" />
+  <text x="594" y="218" class="tiny">RMS ≥ 0.06 N</text>
+  <rect x="594" y="232" width="128" height="44" class="node-liquid" />
+  <text x="658" y="250" text-anchor="middle" class="label">liquid_like</text>
+  <text x="658" y="266" text-anchor="middle" class="tiny">carry_slow (1 probe)</text>
+
+  <!-- Branch right: firm probe -->
+  <path class="arrow" d="M 790 200 L 818 228" />
+  <text x="802" y="216" class="tiny">quiet</text>
+  <rect x="742" y="232" width="140" height="44" class="node" />
+  <text x="812" y="250" text-anchor="middle" class="label">3. Firm Probe</text>
+  <text x="812" y="266" text-anchor="middle" class="tiny">obs 3 (−2 cm)</text>
+
+  <!-- Sub-branches from firm probe -->
+  <path class="arrow" d="M 780 276 L 710 310" />
+  <text x="682" y="300" class="tiny">jump ≥ 0.22 N</text>
+  <rect x="594" y="314" width="140" height="46" class="node-loose" />
+  <text x="664" y="333" text-anchor="middle" class="label">loose_solid</text>
+  <text x="664" y="349" text-anchor="middle" class="tiny">carry_slow (2 probes)</text>
+
+  <path class="arrow" d="M 832 276 L 832 310" />
+  <text x="838" y="300" class="tiny">floor</text>
+  <rect x="746" y="314" width="136" height="46" class="node-fixed" />
+  <text x="814" y="333" text-anchor="middle" class="label">no_motion</text>
+  <text x="814" y="349" text-anchor="middle" class="tiny">carry (2 probes)</text>
+</svg>
