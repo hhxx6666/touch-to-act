@@ -1,2 +1,0 @@
-cup_sim
-touch_to_act

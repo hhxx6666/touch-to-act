@@ -1,2 +1,0 @@
-[console_scripts]
-touch-to-act = touch_to_act:main
