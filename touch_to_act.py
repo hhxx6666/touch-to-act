@@ -1,11 +1,14 @@
 """Answer what moves inside a cup by choosing and interpreting simulated tactile probes."""
 
 import argparse
+import importlib.metadata
 import json
 import math
 import os
+import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from statistics import mean, pstdev
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
@@ -25,7 +28,21 @@ from cup_sim import (
     TabletopSim,
 )
 
-__version__ = "0.2.0"
+
+def _read_version() -> str:
+    pyproject = Path(__file__).resolve().with_name("pyproject.toml")
+    if pyproject.is_file():
+        text = pyproject.read_text(encoding="utf-8")
+        match = re.search(r'(?m)^version\s*=\s*"([^"]+)"', text)
+        if match:
+            return match.group(1)
+    try:
+        return importlib.metadata.version("touch-to-act")
+    except importlib.metadata.PackageNotFoundError:
+        return "0.0.0"
+
+
+__version__ = _read_version()
 DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
 QUESTION = "What is moving inside the cup, and how should it be handled?"
 ANSWER_TEXT = {
@@ -120,6 +137,8 @@ def bayes_planner(calibration_seed: int) -> Planner:
 def openai_responses_url(base_url: str | None = None) -> str:
     raw = (base_url if base_url is not None else os.getenv("OPENAI_BASE_URL", "")).strip()
     base = (raw or DEFAULT_OPENAI_BASE_URL).rstrip("/")
+    if base.lower().endswith("/responses"):
+        base = base[: -len("/responses")].rstrip("/")
     parsed = urlsplit(base)
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
         raise ValueError("OPENAI_BASE_URL must be an http or https URL")

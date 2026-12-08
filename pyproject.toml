@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "touch-to-act"
-version = "0.2.0"
+version = "0.3.0"
 description = "Standard-library Python tactile probing simulation comparing probe budgets and planners"
 readme = "README.md"
 requires-python = ">=3.10"

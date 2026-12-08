@@ -49,9 +49,12 @@ jobs:
           python -c "import json; d=json.load(open('replay.json',encoding='utf-8')); print('replay ok:', type(d).__name__)"
       - name: Verify editable package install and CLI entry point
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        shell: bash
         run: |
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          test "$(python touch_to_act.py --version)" = "touch_to_act.py ${version}"
           python -m pip install -e .
-          touch-to-act --version
+          test "$(touch-to-act --version)" = "touch-to-act ${version}"
           touch-to-act --scenario loose-object > installed-trial.json
           python -c "import json; d=json.load(open('installed-trial.json',encoding='utf-8')); assert d['correct'] and d['success']"
       - name: Build candidate source and reproducible simulation reports

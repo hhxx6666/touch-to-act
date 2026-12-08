@@ -1,12 +1,15 @@
 import io
 import json
+import re
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from cup_sim import simulation_rng
 from touch_to_act import (
     DEFAULT_OPENAI_BASE_URL,
     Decision,
+    __version__,
     bayes_planner,
     benchmark,
     openai_planner,
@@ -140,11 +143,25 @@ class ExperimentTests(unittest.TestCase):
         self.assertFalse(result["correct"] or result["success"])
         self.assertIsNone(result["carry_peak_slosh_deg"])
 
+    def test_version_matches_pyproject(self):
+        pyproject = Path(__file__).resolve().with_name("pyproject.toml").read_text(encoding="utf-8")
+        match = re.search(r'(?m)^version\s*=\s*"([^"]+)"', pyproject)
+        self.assertIsNotNone(match)
+        self.assertEqual(__version__, match.group(1))
+
     def test_openai_base_url_normalization_and_override(self):
         self.assertEqual(openai_responses_url(None), f"{DEFAULT_OPENAI_BASE_URL}/responses")
         self.assertEqual(openai_responses_url("   "), f"{DEFAULT_OPENAI_BASE_URL}/responses")
         self.assertEqual(
             openai_responses_url("https://proxy.example/openai/v1///"),
+            "https://proxy.example/openai/v1/responses",
+        )
+        self.assertEqual(
+            openai_responses_url("https://proxy.example/openai/v1/responses"),
+            "https://proxy.example/openai/v1/responses",
+        )
+        self.assertEqual(
+            openai_responses_url("https://proxy.example/openai/v1/responses/"),
             "https://proxy.example/openai/v1/responses",
         )
         with self.assertRaises(ValueError):
