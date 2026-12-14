@@ -57,6 +57,22 @@ jobs:
           test "$(touch-to-act --version)" = "touch-to-act ${version}"
           touch-to-act --scenario loose-object > installed-trial.json
           python -c "import json; d=json.load(open('installed-trial.json',encoding='utf-8')); assert d['correct'] and d['success']"
+      - name: Build wheel and verify installed CLI in an isolated venv
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        shell: bash
+        run: |
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          mkdir -p candidate
+          python -m pip wheel --no-deps --wheel-dir candidate .
+          wheel="$(find candidate -maxdepth 1 -name 'touch_to_act-*.whl' -print -quit)"
+          test -f "$wheel"
+          python -m venv "$RUNNER_TEMP/touch-to-act-wheel"
+          "$RUNNER_TEMP/touch-to-act-wheel/bin/python" -m pip install "$wheel"
+          (
+            cd "$RUNNER_TEMP"
+            test "$("$RUNNER_TEMP/touch-to-act-wheel/bin/touch-to-act" --version)" = "touch-to-act ${version}"
+            "$RUNNER_TEMP/touch-to-act-wheel/bin/touch-to-act" --benchmark
+          )
       - name: Build candidate source and reproducible simulation reports
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
         shell: bash
