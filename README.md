@@ -8,7 +8,14 @@
 
 ## Run it
 
-Python 3.10 or newer, no third-party dependencies. Run directly from the repository directory or install the CLI entry point with `pip install -e .`:
+Python 3.10 or newer, no third-party dependencies. Install it from the release tag without cloning:
+
+```bash
+pip install https://github.com/hhxx6666/touch-to-act/archive/refs/tags/v0.3.0.tar.gz
+touch-to-act --version
+```
+
+Or run directly from a checkout, with or without installing the CLI entry point (`pip install -e .`):
 
 ```bash
 python touch_to_act.py --scenario loose-object

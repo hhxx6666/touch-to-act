@@ -8,7 +8,14 @@
 
 ## 立即运行
 
-需要 Python 3.10 或更新版本，无需第三方依赖。可在项目目录直接运行，或执行 `pip install -e .` 安装 `touch-to-act` 命令行入口：
+需要 Python 3.10 或更新版本，无需第三方依赖。不克隆仓库也能从 release 标签直接安装：
+
+```bash
+pip install https://github.com/hhxx6666/touch-to-act/archive/refs/tags/v0.3.0.tar.gz
+touch-to-act --version
+```
+
+也可以在项目目录直接运行，或执行 `pip install -e .` 安装 `touch-to-act` 命令行入口：
 
 ```bash
 python touch_to_act.py --scenario loose-object
